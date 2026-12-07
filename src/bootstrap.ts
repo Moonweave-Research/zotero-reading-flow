@@ -1,3 +1,4 @@
+import { BatchStatusPane, type BatchStatusLibraryView } from './batchStatusPane';
 import { ReadingFlowItemPaneManager } from './itemPaneManager';
 import { DataStore } from './dataStore';
 import { ReaderTracker } from './readerTracker';
@@ -82,6 +83,7 @@ export class Bootstrap {
   private styleManager: StyleManager;
   private notifierManager?: NotifierManager;
   private menuManager?: ReadingFlowMenuManager;
+  private batchStatusPane?: BatchStatusPane;
   private itemPaneManager?: ReadingFlowItemPaneManager;
   private dashboardManager?: DashboardManager;
   private preferencePaneID: string | null = null;
@@ -191,6 +193,20 @@ export class Bootstrap {
       this.itemPaneManager.register();
       this.menuManager = new ReadingFlowMenuManager(this.dataStore!, this.dashboardManager, this.itemPaneManager);
       this.menuManager.register();
+      this.batchStatusPane = new BatchStatusPane(this.menuManager);
+      void runWhenUIReady(Zotero, () => {
+        if (!isCurrent()) return;
+        const windows: Window[] = (Zotero as any).getMainWindows?.() ?? [Zotero.getMainWindow()];
+        for (const win of windows) {
+          if (!win) continue;
+          const libraryViews = (win as any).ZoteroPane?.libraryViews;
+          if (Array.isArray(libraryViews)) {
+            for (const view of libraryViews) if (view.loaded) this.batchStatusPane?.attach(win, view);
+          } else {
+            this.batchStatusPane?.attach(win);
+          }
+        }
+      }).catch(error => Logger.error('Reading Flow batch status initialization failed', error));
       Logger.log('menuManager OK');
     } catch (e) { Logger.error('menuManager FAIL', e); }
 
@@ -211,6 +227,9 @@ export class Bootstrap {
   }
 
   private async shutdownResources(reason?: number) {
+    const batchMutations = this.menuManager?.stopMutations();
+    this.batchStatusPane?.unregister();
+    this.batchStatusPane = undefined;
     this.itemPaneManager?.unregister();
     this.itemPaneManager = undefined;
     this.dashboardManager?.close();
@@ -219,6 +238,7 @@ export class Bootstrap {
     await this.readerTracker?.flushPending();
     await this.columnRegistration?.catch(error => Logger.error('columnManager shutdown wait failed', error));
     this.readerTracker?.unregister();
+    await batchMutations;
     await this.dataStore?.flush();
     this.dataStore?.close();
     this.notifierManager?.unregister();
@@ -239,6 +259,7 @@ export class Bootstrap {
     if (!this.started) return;
     try {
       this.readerTracker?.trackSnapshotWindow(window);
+      if (!Array.isArray((window as any).ZoteroPane?.libraryViews)) this.batchStatusPane?.attach(window);
       this.styleManager.injectCSS(window.document);
       if (this.rootURI) {
         this.styleManager.injectLocale(window, this.rootURI);
@@ -249,7 +270,16 @@ export class Bootstrap {
     }
   }
 
+  onLibraryViewLoad({ window, libraryView }: { window: Window; libraryView: BatchStatusLibraryView }) {
+    this.batchStatusPane?.attach(window, libraryView);
+  }
+
+  onLibraryViewUnload({ libraryView }: { libraryView: BatchStatusLibraryView }) {
+    this.batchStatusPane?.detach(libraryView);
+  }
+
   async onMainWindowUnload({ window }: { window: Window }) {
+    this.batchStatusPane?.detach(window);
     if (window?.document) this.styleManager.removeCSS(window.document);
     await this.readerTracker?.flushPending();
   }
@@ -467,3 +497,5 @@ export async function shutdown(data: any, reason: any) { await BOOTSTRAP.shutdow
 export function uninstall() { BOOTSTRAP.uninstall(); }
 export function onMainWindowLoad(data: any) { BOOTSTRAP.onMainWindowLoad(data); }
 export async function onMainWindowUnload(data: any) { await BOOTSTRAP.onMainWindowUnload(data); }
+export function onLibraryViewLoad(data: { window: Window; libraryView: BatchStatusLibraryView }) { BOOTSTRAP.onLibraryViewLoad(data); }
+export function onLibraryViewUnload(data: { libraryView: BatchStatusLibraryView }) { BOOTSTRAP.onLibraryViewUnload(data); }

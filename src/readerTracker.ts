@@ -47,6 +47,8 @@ export class ReaderTracker {
   private snapshotWindows = new Map<Window, SnapshotWindow>();
   private selectedSnapshotReaders = new WeakSet<object>();
   private selectedPDFReaders = new WeakSet<object>();
+  private passivePDFReaders = new WeakMap<object, boolean>();
+  private pdfInputCleanups = new WeakMap<object, () => void>();
   private restoredTabData = new WeakSet<object>();
   private restoredWindowItems = new Map<number, number>();
   private pendingSaves = new Map<string, PendingReaderSave>();
@@ -72,6 +74,7 @@ export class ReaderTracker {
     this.readyReaders = new WeakSet<object>();
     this.selectedSnapshotReaders = new WeakSet<object>();
     this.selectedPDFReaders = new WeakSet<object>();
+    this.passivePDFReaders = new WeakMap<object, boolean>();
     this.restoredTabData = new WeakSet<object>();
     this.restoredWindowItems.clear();
     if (restoringSession) {
@@ -112,8 +115,10 @@ export class ReaderTracker {
     }
     for (const reader of (Zotero as any).Reader?._readers ?? []) {
       this.viewStateCleanups.get(reader)?.();
+      this.pdfInputCleanups.get(reader)?.();
     }
     this.viewStateCleanups = new WeakMap();
+    this.pdfInputCleanups = new WeakMap();
     for (const hook of this.readerCloseHooks.values()) hook.restore();
     this.readerCloseHooks.clear();
     this.closeObservations.clear();
@@ -160,9 +165,15 @@ export class ReaderTracker {
         }
       } else if (action === 'select') {
         for (const reader of (Zotero as any).Reader?._readers ?? []) {
-          if (!tabIDs.includes(reader.tabID) || !this.readyReaders.has(reader)) continue;
+          if (!this.readyReaders.has(reader)) continue;
+          const selected = reader._window?.Zotero_Tabs?.selectedID;
+          if (this.passivePDFReaders.has(reader) && selected !== reader.tabID && tabIDs.includes(selected)) {
+            this.passivePDFReaders.set(reader, true);
+          }
+          if (!tabIDs.includes(reader.tabID)) continue;
           if (reader._type === 'pdf') this.trackReaderTabClose(reader);
-          if (!this.snapshotWindows.has(reader._window) && this.isForegroundReader(reader)) {
+          if (!this.snapshotWindows.has(reader._window) && this.isForegroundReader(reader)
+            && this.passivePDFReaders.get(reader) !== false) {
             this.activateReader(reader);
           }
         }
@@ -189,11 +200,10 @@ export class ReaderTracker {
     await reader._internalReader?._primaryView?.initializedPromise;
     if (this.shouldSkipSave(generation) || !(Zotero as any).Reader?._readers?.includes(reader)) return;
     this.readyReaders.add(reader);
+    const restored = this.isRestoredReader(reader);
     const restoreCount = reader.tabID ? 0 : this.restoredWindowItems.get(reader.itemID) ?? 0;
     if (restoreCount === 1) this.restoredWindowItems.delete(reader.itemID);
     else if (restoreCount > 1) this.restoredWindowItems.set(reader.itemID, restoreCount - 1);
-    const tabData = reader._window?.Zotero_Tabs?._getTab?.(reader.tabID)?.tab?.data;
-    const restored = restoreCount > 0 || Boolean(tabData && this.restoredTabData.has(tabData));
     const reselected = snapshotWindow?.leftTabs.has(reader.tabID) === true;
     const advanceDefault = this.isForegroundReader(reader)
       && snapshotWindow?.deliberateSelection !== false && (!restored || reselected);
@@ -207,8 +217,40 @@ export class ReaderTracker {
     }
     this.trackReaderTabClose(reader);
     this.trackPDFViewState(reader, generation);
+    if (restored && !reselected) {
+      this.passivePDFReaders.set(reader, false);
+      this.waitForPDFInput(reader, generation);
+      return;
+    }
     if (advanceDefault) this.selectedPDFReaders.add(reader);
     this.handlePageChange(reader.itemID, reader);
+  }
+
+  private isRestoredReader(reader: any): boolean {
+    if (!reader.tabID) return this.restoredWindowItems.has(reader.itemID);
+    const data = reader._window?.Zotero_Tabs?._getTab?.(reader.tabID)?.tab?.data;
+    return Boolean(data && this.restoredTabData.has(data));
+  }
+
+  private waitForPDFInput(reader: any, generation: number) {
+    const internal = reader._internalReader;
+    const targets = new Set<EventTarget>([reader._iframeWindow, internal?._iframeWindow,
+      internal?._primaryView?._iframeWindow, internal?._secondaryView?._iframeWindow]
+      .filter(target => typeof target?.addEventListener === 'function'));
+    const events = ['pointerdown', 'wheel', 'keydown'];
+    const onInput = (event: Event) => {
+      if (!event.isTrusted || this.shouldSkipSave(generation) || !this.isForegroundReader(reader)) return;
+      if (event.type === 'keydown') {
+        const { key, metaKey, ctrlKey, target } = event as KeyboardEvent;
+        const editing = (target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"]');
+        if (editing || metaKey || ctrlKey || !['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', ' '].includes(key)) return;
+      }
+      this.selectPDF(reader);
+    };
+    for (const target of targets) for (const event of events) target.addEventListener(event, onInput, true);
+    this.pdfInputCleanups.set(reader, () => {
+      for (const target of targets) for (const event of events) target.removeEventListener(event, onInput, true);
+    });
   }
 
   private isForegroundReader(reader: any): boolean {
@@ -223,6 +265,9 @@ export class ReaderTracker {
 
   private selectPDF(reader: any) {
     if (this.selectedPDFReaders.has(reader)) return;
+    this.passivePDFReaders.delete(reader);
+    this.pdfInputCleanups.get(reader)?.();
+    this.pdfInputCleanups.delete(reader);
     this.selectedPDFReaders.add(reader);
     this.handlePageChange(reader.itemID, reader);
   }
@@ -510,7 +555,7 @@ export class ReaderTracker {
   }
 
   private capturePDFClose(reader: any): ReaderCloseObservation | null {
-    if (reader?._type !== 'pdf' || !this.readyReaders.has(reader) || this.isZoteroShuttingDown()
+    if (reader?._type !== 'pdf' || !this.readyReaders.has(reader) || this.passivePDFReaders.has(reader) || this.isZoteroShuttingDown()
       || getGlobalPreference(READING_FLOW_PREFS.autoComplete) !== true) return null;
     // Only the live, focused PDF page at close can trigger automatic Read.
     const app = activePDFApplication(reader);
@@ -613,6 +658,8 @@ export class ReaderTracker {
 
     const reader = sourceReader ?? readers.find((r: any) => this.toPositiveInt(r?.itemID) === attachmentId);
     Logger.log('reader found=' + !!reader + ' type=' + reader?._type);
+    if (reader && (this.passivePDFReaders.has(reader)
+      || (!this.readyReaders.has(reader) && this.isRestoredReader(reader)))) return;
 
     const item = zotero?.Items?.get?.(attachmentId) as any;
     if (!item) return;

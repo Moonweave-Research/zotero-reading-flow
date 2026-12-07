@@ -98,7 +98,9 @@ Promise.all([
         'var shutdown = ReadingFlowBootstrap.shutdown;',
         'var uninstall = ReadingFlowBootstrap.uninstall;',
         'var onMainWindowLoad = ReadingFlowBootstrap.onMainWindowLoad;',
-        'var onMainWindowUnload = ReadingFlowBootstrap.onMainWindowUnload;'
+        'var onMainWindowUnload = ReadingFlowBootstrap.onMainWindowUnload;',
+        'var onLibraryViewLoad = ReadingFlowBootstrap.onLibraryViewLoad;',
+        'var onLibraryViewUnload = ReadingFlowBootstrap.onLibraryViewUnload;'
       ].join(' ')
     }
   }),

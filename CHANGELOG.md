@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.22 - 2026-12-07
+
+- Change the reading status of several selected papers from the right pane or the Reading Flow context menu. Overlapping batches run in command order.
+- Keep the batch control with its own library tab or window in Zotero 11 beta, and remove it when its pane unloads.
+- Restore open PDF tabs without recording a visit or marking the PDF Read. Deliberate reading resumes normal tracking.
+
 ## 1.3.21 - 2026-11-23
 
 - Use one Mark as Read when closing a tab setting for PDFs and web snapshots. The existing choices are preserved, and automatic completion is off by default.

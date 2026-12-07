@@ -1,3 +1,4 @@
+import { BatchStatusPane } from '../../src/batchStatusPane';
 import { ReadingFlowItemPaneManager } from '../../src/itemPaneManager';
 import { ReadingBookmarkManager } from '../../src/readingBookmarkManager';
 import { DEFAULT_FLOW_DATA, FlowData } from '../../src/flowData';
@@ -49,4 +50,27 @@ import { DEFAULT_FLOW_DATA, FlowData } from '../../src/flowData';
   const manager = new ReadingBookmarkManager(store);
   document.querySelector('#toolbar')!.append(manager.controls(document, parent, reader));
   (globalThis as any).toolbarBookmarkPage = () => data.bookmark.page;
+};
+
+
+// Exercise the real pane while its accepted batch is held at the save boundary.
+(globalThis as any).startBatchPaneFixture = () => {
+  const deck = document.getElementById('zotero-item-pane-content')!;
+  (deck as any).selectedPanel = deck.firstElementChild;
+  (window as any).ZoteroPane = { getSelectedItems: () => [{ id: 1 }, { id: 2 }] };
+  let resolveSave!: () => void;
+  const save = new Promise<void>(resolve => { resolveSave = resolve; });
+  const manager = new BatchStatusPane({
+    statusSelectionCount: items => items.length,
+    applyStatus: () => save
+  });
+  manager.attach(window);
+  (globalThis as any).reattachBatchPane = () => {
+    manager.unregister();
+    manager.attach(window);
+  };
+  (globalThis as any).completeBatchSave = async () => {
+    resolveSave();
+    await save;
+  };
 };
