@@ -67,7 +67,7 @@ The file `reading-flow-private.json` is in the profile directory (Help → Show 
 
 Install the XPI through Tools → Plugins → gear menu → Install Plugin From File… and restart normally. Manually replacing an XPI can leave stale add-on registration. Do not delete extension caches or reset the profile as a first step.
 
-Zotero 9 and 10 are supported. The manifest's 8.999 minimum is a version-comparison sentinel for Zotero 9 source builds; Zotero 8 itself is unsupported.
+Zotero 9 and 10 are supported. Zotero 11 compatibility was tested against the current beta. The manifest's 8.999 minimum is a version-comparison sentinel for Zotero 9 source builds; Zotero 8 itself is unsupported.
 
 ## Report a problem
 

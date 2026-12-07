@@ -335,6 +335,25 @@ test('native View Reading Flow command localizes its menu label attribute', () =
   f.manager.unregister();
 });
 
+test('View Reading Flow scrolls the active Zotero 11 library view', async () => {
+  const f = fixture();
+  await f.view();
+  let scrolled = '';
+  const libraryView = {
+    itemsView: { getSelectedItems: () => [f.paper] },
+    itemPane: { querySelector: () => ({
+      async scrollToPane(id: string) { scrolled = id; return true; }
+    }) }
+  };
+  const win = {
+    ZoteroPane: { libraryView, getSelectedItems: () => [] },
+    document: { querySelector: () => { throw new Error('Wrong library view'); } }
+  };
+  assert.equal(await f.manager.focus(win), true);
+  assert.equal(scrolled, READING_FLOW_PANE_ID);
+  f.manager.unregister();
+});
+
 test('compact pane shows the explicit start date separately from PDF activity and saved location, without writes', async () => {
   const at = new Date(2026, 9, 24, 14, 11).getTime();
   const f = fixture(payload({ v: 5, important: true, s: null, readingStartedAt: at - 86400000, lastAttachmentId: '2', lastPage: 3,

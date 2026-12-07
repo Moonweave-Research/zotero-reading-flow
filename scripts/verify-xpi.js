@@ -81,8 +81,8 @@ const strictMin = manifest.applications?.zotero?.strict_min_version;
 if (strictMin !== '8.999' && !strictMin?.startsWith('9.')) {
   fail('strict_min_version should target Zotero 9 (9.x or the 8.999 prev-major sentinel)');
 }
-if (manifest.applications?.zotero?.strict_max_version !== '10.0.*') {
-  fail('strict_max_version should be constrained to Zotero 10 after validated compatibility testing');
+if (manifest.applications?.zotero?.strict_max_version !== '11.*') {
+  fail('strict_max_version should be constrained to Zotero 11 after validated compatibility testing');
 }
 
 const bootstrap = unzipRead(XPI_PATH, 'bootstrap.js');
@@ -92,7 +92,9 @@ for (const symbol of [
   'var shutdown = ReadingFlowBootstrap.shutdown',
   'var uninstall = ReadingFlowBootstrap.uninstall',
   'var onMainWindowLoad = ReadingFlowBootstrap.onMainWindowLoad',
-  'var onMainWindowUnload = ReadingFlowBootstrap.onMainWindowUnload'
+  'var onMainWindowUnload = ReadingFlowBootstrap.onMainWindowUnload',
+  'var onLibraryViewLoad = ReadingFlowBootstrap.onLibraryViewLoad',
+  'var onLibraryViewUnload = ReadingFlowBootstrap.onLibraryViewUnload'
 ]) {
   if (!bootstrap.includes(symbol)) {
     fail(`bootstrap.js missing exported symbol: ${symbol}`);

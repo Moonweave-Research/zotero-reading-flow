@@ -720,6 +720,65 @@ for (const manual of [null, 'to-read', 'reading', 'skimmed', 'read'] as const) {
   });
 }
 
+test('restored PDFs ignore synthetic activity until deliberate PDF input', async () => {
+  const originalZotero = (globalThis as any).Zotero;
+  let extra = '';
+  let saves = 0;
+  const parent = { id: 20, getField: () => extra, setField: (_: string, value: string) => { extra = value; }, saveTx: async () => { saves++; } };
+  const pdf = { parentID: 20, key: 'ABCD2345', isPDFAttachment: () => true };
+  const data = { itemID: 10 };
+  const listeners = new Map<string, (event: any) => void>();
+  const iframe = {
+    addEventListener(type: string, listener: (event: any) => void) { listeners.set(type, listener); },
+    removeEventListener(type: string) { listeners.delete(type); },
+    PDFViewerApplication: { pdfDocument: { numPages: 5 }, pdfViewer: { currentPageNumber: 5 } }
+  };
+  const reader = {
+    itemID: 10, tabID: 'pdf', _type: 'pdf', _iframeWindow: iframe,
+    _window: { document: { hasFocus: () => true }, Zotero_Tabs: { selectedID: 'pdf', _getTab: () => ({ tab: { data } }) } },
+    _internalReader: { _onChangeViewState(_state: { pageIndex: number }, _primary: boolean) {}, _primaryView: { _iframeWindow: iframe } }
+  };
+  let opened!: (event: any) => void;
+  const store = new DataStore();
+  const tracker = new ReaderTracker(store);
+  (globalThis as any).Zotero = {
+    Session: { state: { windows: [{ tabs: [{ selected: true, type: 'reader', data }] }] } },
+    Reader: { _readers: [reader], registerEventListener(_event: string, fn: typeof opened) { opened = fn; }, unregisterEventListener() {} },
+    Items: { get: (id: number) => id === pdf.parentID ? parent : pdf, getAsync: async () => parent },
+    Notifier: { registerObserver: () => 'tracker', unregisterObserver() {}, trigger() {} },
+    ItemTreeManager: { refreshColumns() {} },
+    Prefs: { get: () => true }
+  };
+  try {
+    assert.equal(await store.initializeStatusIfUnowned(parent, 'to-read'), true);
+    const originalExtra = extra;
+    saves = 0;
+    tracker.register(true);
+    tracker.notify('pageChange', 'file', 10);
+    opened({ reader });
+    await waitFor(() => listeners.has('wheel'));
+    reader._internalReader._onChangeViewState({ pageIndex: 4 }, true);
+    tracker.notify('select', 'tab', ['pdf']);
+    tracker.notify('close', 'tab', ['pdf']);
+    listeners.get('wheel')!({ isTrusted: false, type: 'wheel' });
+    await tracker.flushPending();
+    assert.equal(saves, 0);
+    assert.equal(extra, originalExtra);
+
+    listeners.get('wheel')!({ isTrusted: true, type: 'wheel' });
+    await tracker.flushPending();
+    const record = store.getData(parent);
+    assert.equal(saves, 1);
+    assert.equal(record.lastPage, 5);
+    assert.ok(record.lastReadAt);
+    assert.equal(record.s, null);
+    assert.equal(listeners.size, 0);
+  } finally {
+    tracker.unregister();
+    (globalThis as any).Zotero = originalZotero;
+  }
+});
+
 for (const exit of ['unregister', 'close-reader'] as const) {
   test(`PDF initialization finishing after ${exit} does not create activity`, async () => {
     const originalZotero = (globalThis as any).Zotero;

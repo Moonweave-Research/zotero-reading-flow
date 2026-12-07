@@ -69,11 +69,12 @@ export class ReadingFlowItemPaneManager {
   }
 
   async focus(win: any = Zotero.getMainWindow()): Promise<boolean> {
-    const selected = win?.ZoteroPane?.getSelectedItems?.() ?? Zotero.getActiveZoteroPane?.()?.getSelectedItems?.() ?? [];
-    if (!this.canFocus(selected)) return false;
-    const details = win.document.querySelector('item-details');
+    const pane = win?.ZoteroPane;
+    const view = pane?.libraryView;
+    const selected = view ? view.itemsView?.getSelectedItems() : pane?.getSelectedItems?.();
+    if (!this.canFocus(selected ?? [])) return false;
+    const details = (view?.itemPane ?? win.document).querySelector('item-details');
     if (!details?.scrollToPane) return false;
-    const pane = win.ZoteroPane;
     if (pane?.itemPane?.collapsed) pane.toggleItemPane();
     await details.render?.();
     return await details.scrollToPane(this.paneID) === true;

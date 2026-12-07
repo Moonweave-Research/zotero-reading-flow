@@ -184,6 +184,10 @@ for (const scenario of ['foreground', 'pending-close', 'background', 'restore', 
         assert.equal(stage().status, scenario === 'foreground' ? 'reading' : 'to-read');
       }
       if (scenario === 'restore' || scenario === 'background') {
+        if (scenario === 'restore') {
+          f.tabs.selectedID = 'library';
+          f.tracker.notify('select', 'tab', 'library');
+        }
         f.tabs.selectedID = f.reader.tabID;
         f.tracker.notify('select', 'tab', f.reader.tabID);
         await f.tracker.flushPending();

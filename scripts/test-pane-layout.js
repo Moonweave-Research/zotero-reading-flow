@@ -74,5 +74,16 @@ buildSync({ entryPoints: ['test/layout/itemPane.fixture.ts'], bundle: true, plat
       await page.screenshot({ path: `tmp/layout/toolbar-${fontSize}.png`, fullPage: true });
       console.log(`PASS PDF toolbar save/Undo, ${fontSize}px font`);
     }
+    await page.setContent('<div id="zotero-item-pane-content"><div id="batch-edit-prompt"></div></div>');
+    await page.addScriptTag({ path: 'tmp/layout/pane.js' });
+    await page.evaluate(() => startBatchPaneFixture());
+    const batchPane = page.locator('.reading-flow-batch-status');
+    await batchPane.getByRole('button', { name: 'Change Reading Status…' }).click();
+    await batchPane.getByRole('combobox', { name: 'Reading status' }).selectOption('Read');
+    await batchPane.getByRole('button', { name: 'Apply' }).click();
+    await page.evaluate(async () => { reattachBatchPane(); await completeBatchSave(); });
+    assert.equal(await batchPane.count(), 1);
+    assert.equal(await batchPane.getByRole('button', { name: 'Change Reading Status…' }).isEnabled(), true);
+    console.log('PASS a detached batch pane stays detached when its save finishes');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

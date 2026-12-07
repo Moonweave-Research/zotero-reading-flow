@@ -9,6 +9,8 @@ const PLUGIN_ID = 'readingflow@moon.com';
 const CONTEXT_MENU_ID = 'readingflow-library-item-menu';
 const GLOBAL_MENU_ID = 'readingflow-tools-menu';
 
+export type BatchReadingStatus = Exclude<ReadingStatus, null> | 'automatic';
+
 const MENU_LABELS = {
   menu: 'Reading Flow',
   resumeReading: 'Resume Reading',
@@ -27,6 +29,8 @@ export class ReadingFlowMenuManager {
   private resumeReader: ResumeReader;
   private displayedTarget?: ResumeDisplayTarget;
   private targetSequence = 0;
+  private mutationTail: Promise<void> = Promise.resolve();
+  private acceptingMutations = true;
 
   constructor(
     private dataStore: DataStore,
@@ -72,7 +76,7 @@ export class ReadingFlowMenuManager {
                 const selected = this.getSelectedItems(context);
                 context.setEnabled(this.itemPaneManager?.canFocus(selected) ?? false);
               },
-              onCommand: () => this.itemPaneManager?.focus()
+              onCommand: (_event: Event, context: any) => this.itemPaneManager?.focus(context?.menuElem?.ownerDocument?.defaultView ?? undefined)
             }] : []),
             ...dashboardContextMenu,
             {
@@ -109,11 +113,7 @@ export class ReadingFlowMenuManager {
               l10nID: 'reading-flow-status-automatic',
               onShowing: (_event: Event, context: any) => context.setEnabled(this.getMutationSelection(context).items.length > 0),
               label: MENU_LABELS.statusAutomatic,
-              onCommand: (_event: Event, context: any) => this.updateSelectedItems(
-                (item) => this.dataStore.clearManualStatus(item),
-                context,
-                (item) => this.getCurrentData(item).s === null
-              )
+              onCommand: (_event: Event, context: any) => this.applyStatus('automatic', context)
             },
             {
               menuType: 'separator'
@@ -179,6 +179,11 @@ export class ReadingFlowMenuManager {
     this.registeredMenuIDs = [];
   }
 
+  public stopMutations(): Promise<void> {
+    this.acceptingMutations = false;
+    return this.mutationTail;
+  }
+
   private importanceMenu(important: boolean) {
     return {
       menuType: 'menuitem',
@@ -192,21 +197,35 @@ export class ReadingFlowMenuManager {
     };
   }
 
-  private statusMenu(status: ReadingStatus, l10nID: string, label: string) {
+  private statusMenu(status: Exclude<ReadingStatus, null>, l10nID: string, label: string) {
     return {
       menuType: 'menuitem',
       l10nID,
       label,
       onShowing: (_event: Event, context: any) => context.setEnabled(this.getMutationSelection(context).items.length > 0),
-      onCommand: (_event: Event, context: any) => this.updateSelectedItems(
-        (item) => this.dataStore.setStatus(item, status),
-        context,
-        (item) => {
-          const data = this.getCurrentData(item);
-          return data.s === status && !data.defaultToRead;
-        }
-      )
+      onCommand: (_event: Event, context: any) => this.applyStatus(status, context)
     };
+  }
+
+  public statusSelectionCount(items: any[]): number {
+    return this.getMutationSelection({ items }).items.length;
+  }
+
+  public async applyStatus(status: BatchReadingStatus, context: { items?: any[]; window?: Window; reportResult?: boolean }) {
+    if (status === 'automatic') {
+      await this.updateSelectedItems(
+        item => this.dataStore.clearManualStatus(item), context,
+        item => this.getCurrentData(item).s === null
+      );
+      return;
+    }
+    await this.updateSelectedItems(
+      item => this.dataStore.setStatus(item, status), context,
+      item => {
+        const data = this.getCurrentData(item);
+        return data.s === status && !data.defaultToRead;
+      }
+    );
   }
 
   private openDashboard() {
@@ -260,7 +279,7 @@ export class ReadingFlowMenuManager {
       .map((item: any) => this.normalizeItem(item))
       .filter((item: any) => item);
 
-    if (normalizedContextItems.length) {
+    if (Array.isArray(context?.items)) {
       return normalizedContextItems;
     }
 
@@ -310,17 +329,31 @@ export class ReadingFlowMenuManager {
     context?: any,
     isNoOp?: (item: any) => boolean
   ) {
-    const selection = this.getMutationSelection(context);
-    const items = selection.items;
+    if (!this.acceptingMutations) return;
+    const { items, skipped } = this.getMutationSelection(context);
     if (!items.length) {
-      if (selection.skipped > 0) this.showBatchSummary(0, 0, selection.skipped, 0);
+      if (skipped > 0) this.showBatchSummary(0, 0, skipped, 0);
       return;
     }
-    if (items.length >= 100 && !this.confirmLargeBatch(items.length)) return;
+    if (items.length >= 100 && !this.confirmLargeBatch(items.length, context?.window)) return;
 
+    const work = this.mutationTail.then(() => {
+      if (this.acceptingMutations) return this.applyMutationSelection(items, skipped, Boolean(context?.reportResult), update, isNoOp);
+    });
+    this.mutationTail = work.catch(error => Logger.error('Reading Flow batch update failed', error));
+    return work;
+  }
+
+  private async applyMutationSelection(
+    items: any[],
+    originallySkipped: number,
+    reportResult: boolean,
+    update: (item: any) => Promise<boolean>,
+    isNoOp?: (item: any) => boolean
+  ) {
     const changedIDs: number[] = [];
     let unchanged = 0;
-    let skipped = selection.skipped;
+    let skipped = originallySkipped;
     let failed = 0;
     for (const item of items) {
       try {
@@ -339,7 +372,7 @@ export class ReadingFlowMenuManager {
       Zotero.ItemTreeManager.refreshColumns?.();
       Zotero.Notifier.trigger('refresh', 'item', changedIDs);
     }
-    if (items.length + selection.skipped > 1 || skipped > 0 || failed > 0) {
+    if (this.acceptingMutations && (reportResult || items.length + originallySkipped > 1 || skipped > 0 || failed > 0)) {
       this.showBatchSummary(changedIDs.length, unchanged, skipped, failed);
     }
   }
@@ -363,7 +396,7 @@ export class ReadingFlowMenuManager {
     ) === true;
   }
 
-  private confirmLargeBatch(count: number): boolean {
+  private confirmLargeBatch(count: number, window?: Window): boolean {
     const prompt = (globalThis as any).Services?.prompt;
     if (typeof prompt?.confirm !== 'function') {
       Logger.warn('ReadingFlow: large batch cancelled because confirmation is unavailable');
@@ -371,7 +404,7 @@ export class ReadingFlowMenuManager {
     }
     try {
       return prompt.confirm(
-        Zotero.getMainWindow?.() ?? null,
+        window ?? Zotero.getMainWindow?.() ?? null,
         'Reading Flow',
         `Apply this change to ${count} papers? You can cancel now without changing anything.`
       );

@@ -209,6 +209,51 @@ function setupMenu(
   };
 }
 
+test('the batch pane shares status actions and applies only its explicit selection', async () => {
+  const activeWindowItem = makeRegularItem(10);
+  const editable = makeRegularItem(20);
+  const alreadyRead = makeRegularItem(30);
+  const readOnly = makeRegularItem(40, false);
+  const attachment = makePdfAttachment(50, editable.id);
+  const items = [editable, alreadyRead, readOnly, attachment];
+  const { manager, mutationCalls } = setupMenu([activeWindowItem], {
+    30: flowData({ s: 'read' })
+  }, [activeWindowItem, ...items]);
+
+  assert.equal(manager.statusSelectionCount(items), 2);
+  await manager.applyStatus('read', { items });
+  assert.deepEqual(mutationCalls, ['setStatus', 'refreshColumns', 'notifier']);
+
+  assert.equal(manager.statusSelectionCount([]), 0);
+  await manager.applyStatus('read', { items: [] });
+  assert.deepEqual(mutationCalls, ['setStatus', 'refreshColumns', 'notifier']);
+});
+
+test('overlapping status batches complete in command order across both entry points', async () => {
+  const first = makeRegularItem(20);
+  const second = makeRegularItem(21);
+  const { manager, menuByL10nID } = setupMenu([first, second], {});
+  const writes: Array<[number, string]> = [];
+  let finishFirst!: () => void;
+  const pending = new Promise<void>(resolve => { finishFirst = resolve; });
+  (manager as any).dataStore.setStatus = async (item: any, status: string) => {
+    writes.push([item.id, status]);
+    if (writes.length === 1) await pending;
+    return true;
+  };
+
+  const fromPane = manager.applyStatus('read', { items: [first, second] });
+  const fromMenu = menuByL10nID('reading-flow-status-skimmed')
+    .onCommand(new Event('command'), { items: [second, first] });
+  await Promise.resolve();
+  await Promise.resolve();
+  const writesWhilePaused = [...writes];
+  finishFirst();
+  await Promise.all([fromPane, fromMenu]);
+  assert.deepEqual(writesWhilePaused, [[20, 'read']]);
+  assert.deepEqual(writes, [[20, 'read'], [21, 'read'], [21, 'skimmed'], [20, 'skimmed']]);
+});
+
 test('submenu is enabled for a selected regular item', async () => {
   const item = makeRegularItem(20);
   const { submenu } = setupMenu([item], {
