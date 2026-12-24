@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.23 - 2026-12-24
+
+- Keep library rows visible while Zotero loads reading data. Empty PDF positions now stay blank, and narrow columns show the start of a saved location.
+- Give Status more space in new layouts while respecting saved column widths.
+- Show how to resume a PDF, return to a bookmark and change several papers together in the illustrated guide.
+
 ## 1.3.22 - 2026-12-07
 
 - Change the reading status of several selected papers from the right pane or the Reading Flow context menu. Overlapping batches run in command order.
