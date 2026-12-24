@@ -2,7 +2,19 @@
 
 [Back to the main reading workflow](../README.md#a-simple-reading-workflow)
 
-These English Zotero 10.0.6 captures use Reading Flow 1.3.10 and synthetic papers in an isolated QA profile. Detail views crop the real captures; full-window images are linked where useful.
+The batch and page 9 / page 8 examples use a local build based on Reading Flow 1.3.22 in Zotero 11.0 for macOS. Earlier screenshots show 1.3.10 in Zotero 10.0.6. All examples use synthetic papers in isolated libraries.
+
+## Return to two different pages
+
+On page 8, click **Bookmark here**, then read on to page 9. Select the paper in your library and open Reading Flow using the book icon on the right.
+
+**Open last viewed · page 9** resumes reading. Opening the bookmark first would change your last viewed page.
+
+![Open last viewed returns to page 9 of the ten-page PDF](assets/workflows/p9.png)
+
+Back in the library, click **Continue from bookmark · page 8**. Your bookmark stays on page 8 until you move or remove it.
+
+![Continue from bookmark returns to page 8 of the same PDF](assets/workflows/p8.png)
 
 ## Without a reading bookmark
 
@@ -14,13 +26,17 @@ With a saved automatic position and no reading bookmark, the panel offers **Cont
 
 ## Change several papers together
 
-Select papers in Zotero's library, right-click, and open **Reading Flow**. Choose **Mark as To Read**, **Mark as Reading**, **Mark as Skimmed**, or **Mark as Read**. **Mark as Important** and **Clear Important** change the independent flag.
+1. Select two or more papers in the library. Expand the right pane if it's hidden.
+2. Click **Change Reading Status…** below Zotero's **Edit Multiple Items…**. Choose a stage, or **Use Automatic** to let Reading Flow infer the status again.
+3. Check the number of papers and click **Apply**. Changing the selection before applying cancels the pending choice.
 
-[See the actual multi-selection menu](assets/workflows/batch-menu.jpg).
+![Three To Read papers selected with Skimmed chosen in the right pane, ready to apply](assets/workflows/batch-choose.png)
 
-![Actual result after changing three selected sample papers to To Read](assets/workflows/batch-result-detail.png)
+The first three papers now show **Skimmed**. The fourth stays **Reading**. To see these labels, right-click the **Title** header and enable **Status**.
 
-*The three selected papers now share To Read. The other papers keep their own stages. These samples have no PDF activity; changing their stage does not invent activity.*
+![After Apply, only the three selected papers show Skimmed](assets/workflows/batch-result.png)
+
+You can also right-click the selection and open **Reading Flow**. Use this menu for **Mark as Important** and **Clear Important** without changing the reading stage. [See the right-click menu](assets/workflows/batch-menu.jpg).
 
 The result message reports changed, unchanged, skipped, and failed items. Selecting a parent paper and its PDF does not update that parent twice. Read-only or ineligible items are skipped; batches of 100 or more require confirmation.
 

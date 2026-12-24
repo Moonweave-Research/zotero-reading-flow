@@ -6,7 +6,7 @@
 
 **Keep your place, even when you skip ahead.**
 
-[![Latest release](https://img.shields.io/github/v/release/Moonweave-Research/zotero-reading-flow?label=release)](https://github.com/Moonweave-Research/zotero-reading-flow/releases/latest) [![Verify](https://github.com/Moonweave-Research/zotero-reading-flow/actions/workflows/verify.yml/badge.svg)](https://github.com/Moonweave-Research/zotero-reading-flow/actions/workflows/verify.yml) [![Zotero](https://img.shields.io/badge/Zotero-9%20%7C%2010-blue)](https://www.zotero.org/download/) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/Moonweave-Research/zotero-reading-flow?label=release)](https://github.com/Moonweave-Research/zotero-reading-flow/releases/latest) [![Verify](https://github.com/Moonweave-Research/zotero-reading-flow/actions/workflows/verify.yml/badge.svg)](https://github.com/Moonweave-Research/zotero-reading-flow/actions/workflows/verify.yml) [![Zotero](https://img.shields.io/badge/Zotero-9%20%7C%2010%20%7C%2011-blue)](https://www.zotero.org/download/) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [Install](#install) · [How it works](#a-simple-reading-workflow) · [Reading statistics](#reading-statistics) · [Questions](#questions) · [Build from source](#build-from-source)
 
@@ -15,7 +15,7 @@
 Reading Flow helps you return to the page you meant to keep. Leave a **reading bookmark**, browse another section, and come back without losing your place. See that bookmark, your last viewed page, and your chosen reading status directly in Zotero.
 
 > [!IMPORTANT]
-> Version **1.3.22**. Screenshots show **Reading Flow 1.3.10 in English Zotero 10.0.6 for macOS**, using synthetic sample papers. [Install the latest release](https://github.com/Moonweave-Research/zotero-reading-flow/releases/latest).
+> Version **1.3.22**. The overview below shows 1.3.10 on Zotero 10.0.6. See [batch editing on Zotero 11](docs/VISUAL_GUIDE.md#change-several-papers-together). [Install the latest release](https://github.com/Moonweave-Research/zotero-reading-flow/releases/latest).
 
 ![Actual English Zotero library showing To Read, Reading, Skimmed, Read, and Unassigned with Important states beside the Reading Flow panel](docs/assets/reading-status-library.jpg)
 
@@ -28,7 +28,15 @@ Reading Flow helps you return to the page you meant to keep. Leave a **reading b
 3. Open the gear menu, choose **Install Plugin From File…**, and select the `.xpi`.
 4. Restart Zotero after installing or updating.
 
-Supports **Zotero 9 and 10**. Zotero 11 compatibility was tested against the current beta. The latest screenshots were verified on **Zotero 10.0.6 for macOS**. Use Zotero's plugin installer when updating so both the package and its registered version are updated.
+Supports **Zotero 9, 10 and 11**. Use Zotero's plugin installer for updates so the registered version matches the package.
+
+### Try it with one PDF
+
+Open a PDF and click **Bookmark here**. Go to another page, then select the paper in your library and click the book icon on the right. **Continue from bookmark** takes you back to the page you saved. **Open last viewed** takes you to the page you visited most recently.
+
+A blank **Bookmark / Last Viewed** cell is normal before you open a PDF or save a bookmark. If the column is narrow, drag its header divider to widen it. If **Status** is missing, right-click **Title** and check **Status**.
+
+To [change several papers together](docs/VISUAL_GUIDE.md#change-several-papers-together), select them and click **Change Reading Status…** on the right. Closing a tab won't mark it **Read** unless you enable **Mark as Read when closing a tab** in **Settings → Zotero Reading Flow**.
 
 <details>
 <summary>First setup: show the library columns</summary>
