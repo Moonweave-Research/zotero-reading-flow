@@ -103,6 +103,49 @@ test('compact and icons render full accessible text while changing only composit
   assert.equal(icons.children.length, 1);
 });
 
+test('Zotero 11 can render a row before column values are available', async () => {
+  const zotero = setupZotero();
+  await new ColumnManager(dataStoreFor({ p: {}, c: null })).register();
+  assert.equal(zotero.registrations.length, 4);
+  for (const column of zotero.registrations) {
+    for (const absent of [undefined, null]) {
+      const cell = column.renderCell(0, absent, {}, false, fakeDocument());
+      assert.equal(cell.tagName, 'SPAN');
+      assert.equal(cell.textContent, '');
+      assert.equal(cell.children.length, 0);
+    }
+  }
+});
+
+test('narrow status cells leave room for the label and clip only at the end', async () => {
+  const zotero = setupZotero();
+  await new ColumnManager(dataStoreFor(flow)).register();
+  const status = zotero.registrations.find(entry => entry.dataKey === 'readingFlowStatus');
+  assert.equal(status.flex, 2);
+  const cell = status.renderCell(0, 'to-read|manual', {}, false, fakeDocument());
+  assert.match(cell.style.cssText, /padding:0;/);
+  assert.equal(cell.children[0].textContent, 'To Read');
+  assert.match(cell.children[0].style.cssText, /display:block/);
+  assert.match(cell.children[0].style.cssText, /text-overflow:ellipsis/);
+  assert.equal(cell['aria-label'], 'To Read — manual status');
+});
+
+test('empty PDF cells stay quiet and narrow cells retain accessible positions', async () => {
+  const zotero = setupZotero();
+  await new ColumnManager(dataStoreFor({ p: {}, c: null })).register();
+  const progress = zotero.registrations.find(entry => entry.dataKey === 'readingFlowProgress');
+  const render = (data: string) => progress.renderCell(0, data, {}, false, fakeDocument());
+  const empty = render(progress.dataProvider({ id: 8, isRegularItem: () => true }));
+  assert.equal(empty.textContent, '');
+  assert.equal(empty['aria-label'], 'No last viewed position');
+  const saved = render('0|No last viewed position|Reading bookmark: page 9 / 12');
+  assert.equal(saved.textContent, 'Bookmark 9/12');
+  assert.match(saved.title, /Reading bookmark: page 9 .*No last viewed position/);
+  assert.match(saved.style.cssText, /text-overflow:ellipsis/);
+  assert.equal(render('0|Reading Flow record unavailable|').textContent, 'Reading Flow record unavailable');
+  assert.equal(render('0|Last viewed position unknown|').textContent, 'Last position unknown');
+});
+
 test('bookmark and last viewed locations use a short list label while retaining full accessible detail', async () => {
   const zotero = setupZotero('compact');
   const data = { ...flow, bookmark: { attachmentKey: 'a', page: 12, pageCount: 30 } };

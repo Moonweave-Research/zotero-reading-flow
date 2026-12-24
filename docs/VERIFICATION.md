@@ -1,5 +1,13 @@
 # Verification
 
+## First-use columns on Zotero 9–11
+
+On macOS, the same development XPI (SHA-256 `e536ee5ac22673f2f5e006175e7497594583cc29728a0f4682e86cc56e0f307b`) ran in isolated Zotero 9.0.6, 10.0.10 and 11.0 profiles. On 9 and 10, a QA companion waited for the library, selected three of four synthetic papers and applied To Read. Only those three changed. Changing to a different three-paper selection dismissed the pending choice. After restart, the PDF actions opened last viewed page 9 and bookmarked page 8. On 9, wait for the collection and item tree before inserting fixtures. An earlier run inserted items during library initialization and the tree never mounted.
+
+### Why the default visibility option remains
+
+To reproduce, register two temporary columns with unique keys and `enabledTreeIDs: ['main']` in a fresh library. Give only the second `defaultIn: ['default']`. On all three versions, the first was hidden and the second visible. Each registration logged both the `defaultIn` and `disableIn` deprecation warnings, even when neither option was supplied. Zotero's option validator invokes both checks for missing optional values. The tree still uses `defaultIn` for initial visibility. Keep it on the three detailed columns and leave the combined column opt-in. Repeat this comparison before removing the option. Do not reset saved column choices or suppress host logging.
+
 ## Optional automatic completion in 1.3.16 (#43)
 
 On November 15, 2026, `npm run verify` passed 393 tests with no failures or skips, type checking, XPI validation, and pinned writer compatibility. The new final-page close test failed before implementation. A second counterexample reproduced Clear automatic Read discarding a pending PDF position; the fix uses an independent completion-cancellation timestamp, and the regression now passes. Guards cover opt-in, all manual stages, current versus farthest page, focused split panes, other open readers, unknown locations, preference changes while queued or awaiting a dirty item, shutdown, unregister, read-only and malformed records. Existing PDF/snapshot/bookmark behavior remains covered.

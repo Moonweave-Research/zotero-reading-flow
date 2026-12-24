@@ -139,7 +139,7 @@ export class ColumnManager {
       renderCell: (_index: number, data: string, column: any, _first: boolean, doc: Document) => this.renderDetailedProgress(data, column, doc)
     });
     const statusKey = await manager.registerColumn({
-      dataKey: STATUS_KEY, label: 'Status', pluginID: PLUGIN_ID, enabledTreeIDs: ['main'], defaultIn: ['default'],
+      dataKey: STATUS_KEY, label: 'Status', flex: 2, pluginID: PLUGIN_ID, enabledTreeIDs: ['main'], defaultIn: ['default'],
       zoteroPersist: ['width', 'hidden', 'sortDirection'],
       dataProvider: (item: any) => {
         try {
@@ -222,11 +222,12 @@ export class ColumnManager {
     setGlobalPreference(READING_FLOW_DISPLAY_PREF, 'compact');
   }
 
-  private renderComposite(data: string, column: any, doc: Document): HTMLElement {
-    const value = decodeComposite(data);
+  private renderComposite(data: string | null | undefined, column: any, doc: Document): HTMLElement {
     const cell = doc.createElement('span');
     cell.className = `cell ${column.className || ''}`.trim();
     cell.style.cssText = `${BASE_CELL_STYLE}justify-content:flex-start;gap:5px;`;
+    if (!data) return cell;
+    const value = decodeComposite(data);
     const fullText = accessibleText(value);
     cell.setAttribute('aria-label', fullText);
     cell.title = fullText;
@@ -253,10 +254,11 @@ export class ColumnManager {
     return cell;
   }
 
-  private renderStatus(data: string, column: any, doc: Document): HTMLElement {
+  private renderStatus(data: string | null | undefined, column: any, doc: Document): HTMLElement {
     const cell = doc.createElement('span');
     cell.className = `cell ${column.className || ''}`.trim();
-    cell.style.cssText = `${BASE_CELL_STYLE};justify-content:center;`;
+    cell.style.cssText = `${BASE_CELL_STYLE}padding:0;justify-content:center;`;
+    if (!data) return cell;
     const [statusValue, source, important] = data.split('|');
     if (!statusValue || !(statusValue in STATUS_LABELS)) return cell;
     if (statusValue === 'unassigned' && !important) {
@@ -276,19 +278,20 @@ export class ColumnManager {
     cell.title = badge.title;
     cell.setAttribute('aria-label', badge.title);
     badge.style.cssText = [
-      'display:inline-flex', 'align-items:center', 'justify-content:center', 'max-width:100%',
-      'height:18px', 'padding:0 6px', 'border-radius:9px', 'box-sizing:border-box',
-      'font-size:10px', 'line-height:1', 'white-space:nowrap', 'overflow:hidden',
+      'display:block', 'text-align:center', 'max-width:100%',
+      'height:18px', 'padding:0 3px', 'border-radius:9px', 'box-sizing:border-box',
+      'font-size:10px', 'line-height:18px', 'white-space:nowrap', 'overflow:hidden',
       'text-overflow:ellipsis', `color:${STATUS_COLORS[status] ?? '#6b7280'}`, `background:${STATUS_COLORS[status] ?? '#6b7280'}1a`
     ].join(';');
     cell.appendChild(badge);
     return cell;
   }
 
-  private renderLastRead(data: string, column: any, doc: Document): HTMLElement {
+  private renderLastRead(data: string | null | undefined, column: any, doc: Document): HTMLElement {
     const cell = doc.createElement('span');
     cell.className = `cell ${column.className || ''}`.trim();
     cell.style.cssText = `${BASE_CELL_STYLE};display:block;align-content:center;font-size:11px;color:var(--fill-secondary, #666);text-overflow:ellipsis;white-space:nowrap;`;
+    if (data == null) return cell;
     cell.title = data === 'unavailable' ? 'Reading Flow record unavailable' : 'No PDF activity timestamp recorded';
     cell.setAttribute('aria-label', cell.title);
     const timestamp = Number(data);
@@ -298,17 +301,17 @@ export class ColumnManager {
     cell.setAttribute('aria-label', cell.title);
     return cell;
   }
-  private renderDetailedProgress(data: string, column: any, doc: Document): HTMLElement {
+  private renderDetailedProgress(data: string | null | undefined, column: any, doc: Document): HTMLElement {
     const cell = doc.createElement('span');
     cell.className = `cell ${column.className || ''}`.trim();
-    cell.style.cssText = 'display:flex;align-items:center;justify-content:center;position:relative;width:100%;max-width:100%;min-width:0;height:100%;padding:0;box-sizing:border-box;overflow:hidden;';
+    cell.style.cssText = `${BASE_CELL_STYLE}display:block;align-content:center;white-space:nowrap;text-overflow:ellipsis;`;
     if (!data) return cell;
     const [, position, maximum] = data.split('|');
     const bookmark = maximum?.startsWith('Reading bookmark:') ? compactLocation(maximum, 'Bookmark') : '';
-    cell.textContent = [bookmark, compactLocation(position, 'Last')].filter(Boolean).join(' · ') || position || 'Saved PDF position unknown';
+    const last = position === 'No last viewed position' ? '' : compactLocation(position, 'Last');
+    cell.textContent = [bookmark, last].filter(Boolean).join(' · ') || (position ? '' : 'Saved PDF position unknown');
     cell.title = maximum?.startsWith('Reading bookmark:') ? `${maximum} · ${position}` : position ?? 'Saved PDF position unknown';
     cell.setAttribute('aria-label', cell.title);
-    cell.style.padding = '0 6px';
     return cell;
   }
 }
