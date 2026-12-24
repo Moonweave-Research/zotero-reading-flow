@@ -15,7 +15,7 @@
 Reading Flow helps you return to the page you meant to keep. Leave a **reading bookmark**, browse another section, and come back without losing your place. See that bookmark, your last viewed page, and your chosen reading status directly in Zotero.
 
 > [!IMPORTANT]
-> Version **1.3.22**. The overview below shows 1.3.10 on Zotero 10.0.6. See [batch editing on Zotero 11](docs/VISUAL_GUIDE.md#change-several-papers-together). [Install the latest release](https://github.com/Moonweave-Research/zotero-reading-flow/releases/latest).
+> Version **1.3.23**. The overview below shows 1.3.10 on Zotero 10.0.6. See [batch editing on Zotero 11](docs/VISUAL_GUIDE.md#change-several-papers-together). [Install the latest release](https://github.com/Moonweave-Research/zotero-reading-flow/releases/latest).
 
 ![Actual English Zotero library showing To Read, Reading, Skimmed, Read, and Unassigned with Important states beside the Reading Flow panel](docs/assets/reading-status-library.jpg)
 
